@@ -4,7 +4,14 @@
         // --- GITHUB CONFIGURATION ---
         const GITHUB_USER = "DrPeppere"; 
         const GITHUB_REPO = "flashcard-databank";
-        const GITHUB_BASE = `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/main/`;
+        // Library files live in the databank's public/ folder (catalog.json, decks/, images/)
+        const GITHUB_BASE = `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/main/public/`;
+
+        // Card images: full URLs (http/https/data) are used as-is, other paths are relative to the databank
+        const resolveImg = (path) => {
+            if (!path) return '';
+            return /^(https?:|data:)/i.test(path) ? path : GITHUB_BASE + path.replace(/^\/+/, '');
+        };
 
         // --- SVGs / Icons ---
         const Icon = ({ children, size = 24, fill = "none", stroke = "currentColor", className = "" }) => (
@@ -310,7 +317,8 @@
                         doc: libraryDeck.doc || "DOC",
                         sec: c.sec || '',
                         q: c.q || '',
-                        a: c.a || ''
+                        a: c.a || '',
+                        ...(c.img ? { img: resolveImg(c.img) } : {})
                     }));
 
                     const newDeck = {
@@ -375,7 +383,8 @@
                     doc: c.doc || deck.docLabel || "DOC",
                     sec: c.sec || '',
                     q: c.q || '',
-                    a: c.a || ''
+                    a: c.a || '',
+                    ...(c.img ? { img: c.img } : {})
                 }));
 
                 const jsonContent = JSON.stringify(cardsJSON, null, 4);
@@ -1531,6 +1540,18 @@
                                 />
                             </div>
 
+                            <div>
+                                <label className="block text-sm font-bold text-zinc-600 dark:text-zinc-400 mb-1">Image URL (optional, shown on the front)</label>
+                                <input
+                                    type="text"
+                                    placeholder="https://..."
+                                    value={editingCard.img || ''}
+                                    onChange={e => setEditingCard({...editingCard, img: e.target.value.trim()})}
+                                    className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg p-2.5 text-zinc-900 dark:text-white focus:outline-none focus:border-zinc-500 dark:focus:border-zinc-500 transition-colors"
+                                />
+                                {editingCard.img && <img src={resolveImg(editingCard.img)} alt="" className="mt-2 max-h-32 rounded-lg object-contain" />}
+                            </div>
+
                             <div className="flex justify-end gap-3 mt-4">
                                 <button onClick={() => setEditingCard(null)} className="px-4 py-2 rounded-lg font-bold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">Cancel</button>
                                 <button onClick={saveEditedCard} className="px-4 py-2 rounded-lg font-bold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 transition-colors">
@@ -1588,6 +1609,7 @@
                                 }}
                                 className="flex-1 text-left text-sm line-clamp-2 text-zinc-700 dark:text-zinc-300"
                             >
+                                {card.img && <img src={resolveImg(card.img)} alt="" loading="lazy" draggable="false" className="float-left w-10 h-10 object-cover rounded mr-2" />}
                                 {card.sec && <span className="text-xs font-mono text-zinc-400 dark:text-zinc-500 mr-2">[{card.sec}]</span>}
                                 {card.q}
                             </button>
@@ -1741,8 +1763,8 @@
                             // Setting effect for drop
                             e.dataTransfer.effectAllowed = "copyMove";
                         }}
-                        className={`relative w-full max-w-lg cursor-pointer group select-none ${slideClass} active:cursor-grabbing`}
-                        style={{ perspective: '1200px', minHeight: '300px', height: 'clamp(300px, 55vh, 540px)' }}
+                        className={`relative w-full ${currentCard.img ? 'max-w-2xl' : 'max-w-lg'} cursor-pointer group select-none ${slideClass} active:cursor-grabbing`}
+                        style={{ perspective: '1200px', minHeight: '300px', height: currentCard.img ? 'clamp(380px, 68vh, 760px)' : 'clamp(300px, 55vh, 540px)' }}
                         onClick={handleCardTap}
                         onTouchStart={onTouchStart}
                         onTouchMove={onTouchMove}
@@ -1820,9 +1842,23 @@
                             <div className="absolute bottom-5 right-5 text-xs font-mono text-zinc-500 dark:text-zinc-400">{currentCard.sec}</div>
                             
                             <div ref={frontScrollRef} className="flex-1 overflow-y-auto mt-10 mb-10 px-2 flex flex-col custom-scrollbar">
+                                {currentCard.img ? (
+                                    <div className="flex-1 min-h-0 flex flex-col items-center gap-3">
+                                        <img
+                                            src={resolveImg(currentCard.img)}
+                                            alt=""
+                                            draggable="false"
+                                            className="flex-1 min-h-0 w-full object-contain rounded-lg"
+                                        />
+                                        <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white leading-snug">
+                                        {currentCard.q}
+                                        </h2>
+                                    </div>
+                                ) : (
                                 <h2 className="m-auto text-xl sm:text-2xl md:text-3xl font-bold text-zinc-900 dark:text-white leading-snug py-2">
                                 {currentCard.q}
                                 </h2>
+                                )}
                             </div>
                             
                             {/* Tap hint */}
@@ -1885,9 +1921,23 @@
                             <div className="absolute bottom-5 right-5 text-xs font-mono text-zinc-500 dark:text-zinc-400">{currentCard.sec}</div>
                             
                             <div ref={backScrollRef} className="flex-1 overflow-y-auto mt-10 mb-10 px-2 flex flex-col custom-scrollbar">
-                                <p className="m-auto text-lg sm:text-xl md:text-2xl text-zinc-800 dark:text-zinc-100 font-bold leading-relaxed py-2">
+                                {currentCard.img ? (
+                                    <div className="my-auto flex flex-col sm:flex-row items-center gap-4 sm:gap-6 py-2 w-full">
+                                        <img
+                                            src={resolveImg(currentCard.img)}
+                                            alt=""
+                                            draggable="false"
+                                            className="max-h-32 sm:max-h-80 w-auto max-w-full sm:max-w-[45%] object-contain rounded-lg flex-shrink-0"
+                                        />
+                                        <p className="flex-1 text-base sm:text-lg text-zinc-800 dark:text-zinc-100 leading-relaxed whitespace-pre-line text-left [&::first-line]:text-xl [&::first-line]:font-bold">
+                                        {currentCard.a}
+                                        </p>
+                                    </div>
+                                ) : (
+                                <p className="m-auto text-lg sm:text-xl md:text-2xl text-zinc-800 dark:text-zinc-100 font-bold leading-relaxed py-2 whitespace-pre-line">
                                 {currentCard.a}
                                 </p>
+                                )}
                             </div>
                             </div>
                         </div>
